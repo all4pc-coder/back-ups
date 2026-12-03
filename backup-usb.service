@@ -1,0 +1,14 @@
+[Unit]
+Description=Automated External USB Incremental Backup Service
+After=local-fs.target network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/backup_usb.sh "/home/daniel/work"
+User=root
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=backup-usb
+
+[Install]
+WantedBy=multi-user.target

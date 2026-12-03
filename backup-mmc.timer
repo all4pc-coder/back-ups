@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily MMC Backup Schedule Timer (21:15 Daily)
+
+[Timer]
+# Executes every day at 21:20:00 (9:20 PM local time)
+OnCalendar=*-*-* 21:15:00
+# Ensures missed backups execute immediately if system was powered off at 21:20
+Persistent=true
+
+[Install]
+WantedBy=timers.target

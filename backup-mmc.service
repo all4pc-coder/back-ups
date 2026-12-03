@@ -1,0 +1,14 @@
+[Unit]
+Description=Automated MMC Card Incremental Backup Service
+After=local-fs.target network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/backup_mmc.sh "/home/daniel/work"
+User=root
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=backup-mmc
+
+[Install]
+WantedBy=multi-user.target
