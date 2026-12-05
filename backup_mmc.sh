@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Script Name: backup_mmc.sh
+# Script Name: backup_mmc.sh (Log Managed, Space-Safe & Systemd Ready)
 # Description: Production automated incremental backup tool targeting MMC card
 #              (/dev/mmcblk0p1). Features process locking (flock), automatic
 #              mount verification, privilege checks, dynamic target folder
@@ -177,12 +177,12 @@ elif [ $SYNC_EXIT -eq 24 ]; then
     echo "[WARNING] rsync finished with exit code 24 (some files changed or vanished during transfer, e.g. open editor files)."
     echo "Sync considered successful for active files."
 else
-    echo "================================================================="
+    echo "=================================================================================================="
     echo " [ERROR] [$(date '+%Y-%m-%d %H:%M:%S')] MMC Backup transfer aborted (rsync exit code: $SYNC_EXIT)."
     echo " Possible Cause: Storage space exhausted (disk full), MMC card ejected, or write error."
     echo " Existing valid backups in current/ and rotate/ have been preserved intact."
     echo " Exiting gently so you can inspect /var/log/backup_mmc.log and free up space."
-    echo "================================================================="
+    echo "=================================================================================================="
     
     sync
     if [ "$AUTO_MOUNTED" -eq 1 ]; then

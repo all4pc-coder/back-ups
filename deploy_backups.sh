@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ==============================================================================
+# ================================================================================
 # Script Name: deploy_backups.sh
 # Description: Production deployment script for Linux backup scripts and systemd
 #              timers. Automatically resolves its own directory so it can be
@@ -12,7 +12,7 @@
 #              - backup-usb.service
 #              - backup-usb.timer
 # Usage:       sudo ./deploy_backups.sh  (or sudo /full/path/to/deploy_backups.sh)
-# ==============================================================================
+# ================================================================================
 
 set -euo pipefail
 
