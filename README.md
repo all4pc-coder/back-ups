@@ -1,4 +1,4 @@
-# Automated Linux Incremental Backup System (`systemd` + `rsync`)
+# Automated Linux Incremental Backup System (`systemd` + `rsync`) [![ShellCheck Lint](https://github.com/all4pc-coder/back-ups/actions/workflows/lint.yml/badge.svg)](https://github.com/all4pc-coder/back-ups/actions/workflows/lint.yml)
 
 A lightweight, self-contained incremental backup solution for Linux desktops and laptops using `rsync` and `systemd` timers. Designed to automatically back up local directories to both an internal/external **SD/MMC card** and an **external USB hard drive** with timestamped version history, automatic drive detection, and self-pruning logs.
 
