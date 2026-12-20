@@ -137,6 +137,20 @@ if ! mountpoint -q "$MMC_MOUNT"; then
 fi
 
 # ------------------------------------------------------------------------------
+# 4b. FILESYSTEM TYPE DETECTION & RSYNC PERMISSION ADAPTATION
+# ------------------------------------------------------------------------------
+FS_TYPE=$(findmnt -n -o FSTYPE "$MMC_MOUNT" 2>/dev/null || echo "unknown")
+echo "Target MMC Filesystem Type: ${FS_TYPE}"
+
+RSYNC_PERM_FLAGS=("-a")
+
+if [[ "$FS_TYPE" == "exfat" || "$FS_TYPE" == "vfat" || "$FS_TYPE" == "ntfs" || "$FS_TYPE" == "ntfs3" || "$FS_TYPE" == "fuseblk" || "$FS_TYPE" == "msdos" ]]; then
+    echo "Non-POSIX filesystem detected ($FS_TYPE). Adapting rsync flags for flash/Windows media..."
+    # Note: -rltD omits symlinks (-l) only if unsupported; keep -rtD --no-links or -rltD depending on need
+    RSYNC_PERM_FLAGS=("-rtD" "--no-links" "--no-owner" "--no-group" "--no-perms" "--modify-window=1")
+fi
+
+# ------------------------------------------------------------------------------
 # 5. DESTINATION PATH & ROTATION DIRECTORIES
 # ------------------------------------------------------------------------------
 DEST_BASE="$MMC_MOUNT/backups/$FOLDER_NAME"
@@ -152,7 +166,7 @@ mkdir -p "$DEST_BASE/rotate"
 # ------------------------------------------------------------------------------
 echo "Executing rsync synchronization..."
 RSYNC_CMD=(
-    rsync -a -v -h
+    rsync "${RSYNC_PERM_FLAGS[@]}" -v -h
     --delete
     --backup
     --backup-dir="$ROTATE_DIR"

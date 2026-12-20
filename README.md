@@ -1,6 +1,6 @@
-# Automated Linux Incremental Backup System (`systemd` + `rsync`) [![ShellCheck Lint](https://github.com/all4pc-coder/back-ups/actions/workflows/lint.yml/badge.svg)](https://github.com/all4pc-coder/back-ups/actions/workflows/lint.yml)
+# Automated Linux Incremental Backup System (`systemd` + `rsync`) [![ShellCheck Lint](https://github.com)](https://github.com)
 
-A lightweight, self-contained incremental backup solution for Linux desktops and laptops using `rsync` and `systemd` timers. Designed to automatically back up local directories to both an internal/external **SD/MMC card** and an **external USB hard drive** with timestamped version history, automatic drive detection, and self-pruning logs.
+A lightweight, self-contained incremental backup solution for Linux desktops and laptops using `rsync` and `systemd` timers. Designed to automatically back up local directories to both an internal/external **SD/MMC card** and an **external USB hard drive** with timestamped version history, automatic drive detection, cross-platform filesystem adaptation, and self-pruning logs.
 
 ---
 
@@ -11,8 +11,9 @@ A lightweight, self-contained incremental backup solution for Linux desktops and
 - **Incremental Rotation Retention:** Maintains a live mirror (`current/`) alongside the last **5** timestamped incremental snapshots (`rotate/YYYY-MM-DD_HH-MM-SS/`) of modified or deleted files.
 - **Smart Mount & Filesystem Handling:**
   - Automatically detects desktop auto-mounts (`/media/...`) or performs a headless fallback mount (`/mnt/...`) by device path or UUID.
-  - Adapts `rsync` permission and timestamp flags automatically when writing to non-POSIX filesystems such as NTFS (`fuseblk`), exFAT, or FAT32.
+  - Adapts `rsync` permission, symlink, and timestamp flags automatically (`--no-owner --no-group --no-perms --modify-window=1`, plus `--no-links` on MMC) in **both** `backup_mmc.sh` and `backup_usb.sh` when writing to non-POSIX filesystems such as NTFS (`fuseblk`), exFAT, or FAT32—preventing false timestamp re-copies and unnecessary flash wear.
   - Exits gracefully without failing if the target drive is unplugged.
+- **Cross-Platform Filename Exclusions:** Automatically excludes files and directories containing characters forbidden on Windows/exFAT/NTFS (`\n`, `\r`, `:`, `*`, `?`, `"`, `<`, `>`, `|`, trailing spaces, and trailing dots) so non-standard Linux filenames never abort a scheduled backup.
 - **Concurrency & Safety Guards:** Uses `flock` process locking to prevent overlapping runs and validates mountpoints before writing to protect the root filesystem.
 - **Self-Maintaining Logs:** Writes dual output to `systemd` journal and `/var/log/backup_*.log`, automatically pruning the oldest entries once a log exceeds **2,500 lines**.
 - **Catch-Up Scheduling (`Persistent=true`):** If the computer was powered off during the scheduled backup window, `systemd` automatically runs the missed backup shortly after the next boot.
@@ -21,17 +22,15 @@ A lightweight, self-contained incremental backup solution for Linux desktops and
 
 ## Repository Structure
 
-```text
-.
-├── backup_mmc.sh           # Incremental backup script for MMC/SD card (/dev/mmcblk0p1)
-├── backup_usb.sh           # Incremental backup script for external USB drive (by UUID)
-├── backup-mmc.service      # Systemd oneshot service unit for MMC backup
-├── backup-mmc.timer        # Systemd daily schedule timer for MMC backup
-├── backup-usb.service      # Systemd oneshot service unit for USB backup
-├── backup-usb.timer        # Systemd daily schedule timer for USB backup
-├── deploy_backups.sh       # Automated syntax check, installer, and timer enabler
-└── README.md               # Project documentation
-```
+    .
+    ├── backup_mmc.sh           # Incremental backup script for MMC/SD card (/dev/mmcblk0p1)
+    ├── backup_usb.sh           # Incremental backup script for external USB drive (by UUID)
+    ├── backup-mmc.service      # Systemd oneshot service unit for MMC backup
+    ├── backup-mmc.timer        # Systemd daily schedule timer for MMC backup
+    ├── backup-usb.service      # Systemd oneshot service unit for USB backup
+    ├── backup-usb.timer        # Systemd daily schedule timer for USB backup
+    ├── deploy_backups.sh       # Automated syntax check, installer, and timer enabler
+    └── README.md               # Project documentation
 
 ---
 
@@ -39,14 +38,12 @@ A lightweight, self-contained incremental backup solution for Linux desktops and
 
 On each target drive, backups are organized dynamically by the name of the source folder passed as an argument (for example, backing up `/home/daniel/work` creates `backups/work/`):
 
-```text
-<MOUNT_POINT>/backups/work/
-├── current/                        # Latest exact mirror of the source directory
-└── rotate/                         # Previous versions of changed/deleted files (max 5 kept)
-    ├── 2026-11-30_21-20-00/
-    ├── 2026-12-01_21-20-00/
-    └── 2026-12-02_21-20-00/
-```
+    <MOUNT_POINT>/backups/work/
+    ├── current/                        # Latest exact mirror of the source directory
+    └── rotate/                         # Previous versions of changed/deleted files (max 5 kept)
+        ├── 2026-11-30_21-20-00/
+        ├── 2026-12-01_21-20-00/
+        └── 2026-12-02_21-20-00/
 
 ---
 
@@ -68,10 +65,8 @@ Before running the installer on a new machine, review and adjust the target iden
 
 Run the automated deployment script from anywhere on your system:
 
-```bash
-chmod +x deploy_backups.sh
-sudo ./deploy_backups.sh
-```
+    chmod +x deploy_backups.sh
+    sudo ./deploy_backups.sh
 
 The installer automatically:
 1. Verifies all required scripts and unit files are present.
@@ -86,36 +81,28 @@ The installer automatically:
 
 Both scripts work completely standalone without `systemd` and accept any target directory path (including paths with spaces) as an argument:
 
-```bash
-sudo /usr/local/bin/backup_mmc.sh "/path/to/My Documents"
-sudo /usr/local/bin/backup_usb.sh "/etc"
-```
+    sudo /usr/local/bin/backup_mmc.sh "/path/to/My Documents"
+    sudo /usr/local/bin/backup_usb.sh "/etc"
 
 ---
 
 ## Everyday `systemd` Management & Monitoring
 
 ### Check Active Timer Schedules
-```bash
-sudo systemctl list-timers | grep -E 'backup-mmc|backup-usb'
-```
+    sudo systemctl list-timers | grep -E 'backup-mmc|backup-usb'
 
 ### Trigger a Manual Backup Run via `systemd`
-```bash
-sudo systemctl start backup-mmc.service
-sudo systemctl start backup-usb.service
-```
+    sudo systemctl start backup-mmc.service
+    sudo systemctl start backup-usb.service
 
 ### Inspect Logs (`journalctl` or Log Files)
-```bash
-# View recent systemd journal entries
-sudo journalctl -u backup-mmc.service -e --no-pager
-sudo journalctl -u backup-usb.service -e --no-pager
+    # View recent systemd journal entries
+    sudo journalctl -u backup-mmc.service -e --no-pager
+    sudo journalctl -u backup-usb.service -e --no-pager
 
-# Check persistent log files and line counts
-wc -l /var/log/backup_mmc.log /var/log/backup_usb.log
-tail -n 50 /var/log/backup_usb.log
-```
+    # Check persistent log files and line counts
+    wc -l /var/log/backup_mmc.log /var/log/backup_usb.log
+    tail -n 50 /var/log/backup_usb.log
 
 ---
 
@@ -123,4 +110,4 @@ tail -n 50 /var/log/backup_usb.log
 
 - **Backup skipped with `[NOTICE] ... not connected or unmounted`:** Expected behavior when the MMC card or USB drive is unplugged; the script exits cleanly (`status=0`) and retries on the next scheduled run.
 - **`rsync` exit code `24` warning:** Occurs when a temporary or open editor file vanishes mid-transfer; handled gracefully as a non-fatal warning.
-
+- **`rsync` exit code `23` (`Invalid argument (22)`):** Occurs when transferring files with characters or attributes unsupported by `exFAT`/`FAT32`/`NTFS` (such as `\n`, `:`, `?`, `*`, symlinks, or trailing spaces). Both scripts automatically exclude standard Windows-forbidden characters, and `backup_mmc.sh` logs a specific diagnostic notice if another unsupported attribute is encountered.
