@@ -86,7 +86,7 @@ fi
 if [ "$EUID" -ne 0 ]; then
     echo "WARNING: Script is NOT running as root (EUID $EUID)."
     echo "Backing up system directories or files owned by root may fail or omit files."
-    
+
     if [ -t 0 ]; then
         read -p "Do you want to continue without root permissions? (y/N): " -r CONFIRMATION
         if [[ ! "$CONFIRMATION" =~ ^[Yy]$ ]]; then
@@ -120,7 +120,7 @@ fi
 if [ -z "$USB_MOUNT" ]; then
     echo "USB drive is not currently mounted. Attempting background mount..."
     mkdir -p "$DEFAULT_MOUNT"
-    
+
     if mount UUID="$USB_UUID" "$DEFAULT_MOUNT" 2>/dev/null; then
         USB_MOUNT="$DEFAULT_MOUNT"
         AUTO_MOUNTED=true
@@ -166,7 +166,7 @@ RSYNC_PERM_FLAGS=("-a")
 # Note: Linux mounts NTFS drives via FUSE (ntfs-3g), which reports as "fuseblk".
 if [[ "$FS_TYPE" == "exfat" || "$FS_TYPE" == "vfat" || "$FS_TYPE" == "ntfs" || "$FS_TYPE" == "ntfs3" || "$FS_TYPE" == "fuseblk" || "$FS_TYPE" == "msdos" ]]; then
     echo "Non-POSIX filesystem detected ($FS_TYPE). Adapting rsync ownership/permission flags..."
-    
+
     # -r: recursive, -l: copy symlinks, -t: preserve modification times, -D: preserve device/special files
     # --no-owner/--no-group/--no-perms: skip Linux UID/GID/chmod translations unsupported by NTFS
     # --modify-window=1: prevents false "file changed" re-copies caused by NTFS vs Linux timestamp rounding
@@ -194,22 +194,34 @@ echo "Incremental Rotation: $ROTATE_DIR"
 echo "-----------------------------------------------------------------"
 echo " Executing rsync synchronization..."
 echo "-----------------------------------------------------------------"
-
+echo "Executing rsync synchronization..."
 RSYNC_CMD=(
     rsync "${RSYNC_PERM_FLAGS[@]}" -v -h
     --delete
     --backup
-    --backup-dir="${ROTATE_DIR}"
-    --exclude='.cache/'
-    --exclude='node_modules/'
-    --exclude='.git/'
-    --exclude='tmp/'
-    --exclude='lost+found/'
-    --exclude='.~lock.*'
-    --exclude='*.swp'
-    --exclude='*.tmp'
-    "${SRC_DIR}/"
-    "${CURRENT_DIR}/"
+    --backup-dir="$ROTATE_DIR"
+    --exclude=".cache"
+    --exclude="tmp"
+    --exclude="lost+found"
+    --exclude=".~lock.*"
+    --exclude="*.swp"
+    --exclude="*.tmp"
+    --exclude="Git-GitHub/temp/"
+    # Exclude filenames with characters forbidden on exFAT / FAT32 / NTFS:
+    --exclude=$'*\n*'
+    --exclude=$'*\r*'
+    --exclude='*:*'
+    --exclude='*\**'
+    --exclude='*\?*'
+    --exclude='*"*'
+    --exclude='*<*'
+    --exclude='*>*'
+    --exclude='*|*'
+    # Exclude trailing spaces and trailing dots (also forbidden on Windows/NTFS/exFAT):
+    --exclude='* '
+    --exclude='*.'
+    "$SRC_DIR/"
+    "$CURRENT_DIR/"
 )
 
 set +e
@@ -220,10 +232,17 @@ set -e
 if [ $SYNC_EXIT -eq 0 ]; then
     echo "rsync synchronization completed successfully."
 elif [ $SYNC_EXIT -eq 24 ]; then
-    echo "[WARNING] rsync finished with exit code 24 (file changed or vanished during transfer). Continuing..."
-else
-    echo "[ERROR] Backup transfer aborted (rsync exit code: $SYNC_EXIT). Existing backups preserved."
+    echo "[WARNING] rsync finished with exit code 24 (some files changed or vanished during transfer)."
+    echo "Sync considered successful for active files."
+elif [ $SYNC_EXIT -eq 23 ]; then
+    echo "=================================================================================================="
+    echo " [ERROR] [$(date '+%Y-%m-%d %H:%M:%S')] MMC Backup partial transfer (rsync exit code: 23)."
+    echo " Possible Cause: Unsupported filename characters/symlinks on exFAT/NTFS, or permission error."
+    echo " Check /var/log/backup_mmc.log for the specific file that failed."
+    echo "=================================================================================================="
+
     sync
+
     exit 1
 fi
 
@@ -239,7 +258,7 @@ ROTATION_COUNT="$(find "${DEST_BASE}/rotate" -mindepth 1 -maxdepth 1 -type d | w
 if [ "$ROTATION_COUNT" -gt "$RETENTION_COUNT" ]; then
     EXCESS=$((ROTATION_COUNT - RETENTION_COUNT))
     echo "Cleaning up $EXCESS older backup rotation(s) (retaining current + $RETENTION_COUNT old)..."
-    
+
     find "${DEST_BASE}/rotate" -mindepth 1 -maxdepth 1 -type d -print0 | sort -z | head -z -n "$EXCESS" | while IFS= read -r -d '' OLD_ROT; do
         echo "Removing expired rotation: $OLD_ROT"
         rm -rf "$OLD_ROT"
@@ -278,4 +297,3 @@ echo " [$(date '+%Y-%m-%d %H:%M:%S')] USB Backup Job Completed Successfully!"
 echo " Backup Location: $DEST_BASE"
 echo "======================================================================"
 echo -e "${LIGHT_BLUE}############################################################################${NC}"
-

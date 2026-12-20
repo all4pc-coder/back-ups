@@ -162,6 +162,20 @@ RSYNC_CMD=(
     --exclude=".~lock.*"
     --exclude="*.swp"
     --exclude="*.tmp"
+    --exclude="Git-GitHub/temp/"
+    # Exclude filenames with characters forbidden on exFAT / FAT32 / NTFS:
+    --exclude=$'*\n*'
+    --exclude=$'*\r*'
+    --exclude='*:*'
+    --exclude='*\**'
+    --exclude='*\?*'
+    --exclude='*"*'
+    --exclude='*<*'
+    --exclude='*>*'
+    --exclude='*|*'
+    # Exclude trailing spaces and trailing dots (also forbidden on Windows/NTFS/exFAT):
+    --exclude='* '
+    --exclude='*.'
     "$SRC_DIR/"
     "$CURRENT_DIR/"
 )
@@ -174,17 +188,17 @@ set -e
 if [ $SYNC_EXIT -eq 0 ]; then
     echo "rsync synchronization completed successfully."
 elif [ $SYNC_EXIT -eq 24 ]; then
-    echo "[WARNING] rsync finished with exit code 24 (some files changed or vanished during transfer, e.g. open editor files)."
+    echo "[WARNING] rsync finished with exit code 24 (some files changed or vanished during transfer)."
     echo "Sync considered successful for active files."
-else
+elif [ $SYNC_EXIT -eq 23 ]; then
     echo "=================================================================================================="
-    echo " [ERROR] [$(date '+%Y-%m-%d %H:%M:%S')] MMC Backup transfer aborted (rsync exit code: $SYNC_EXIT)."
-    echo " Possible Cause: Storage space exhausted (disk full), MMC card ejected, or write error."
-    echo " Existing valid backups in current/ and rotate/ have been preserved intact."
-    echo " Exiting gently so you can inspect /var/log/backup_mmc.log and free up space."
+    echo " [ERROR] [$(date '+%Y-%m-%d %H:%M:%S')] MMC Backup partial transfer (rsync exit code: 23)."
+    echo " Possible Cause: Unsupported filename characters/symlinks on exFAT/NTFS, or permission error."
+    echo " Check /var/log/backup_mmc.log for the specific file that failed."
     echo "=================================================================================================="
-    
+
     sync
+
     if [ "$AUTO_MOUNTED" -eq 1 ]; then
         umount "$MMC_MOUNT" 2>/dev/null || true
     fi
@@ -237,4 +251,3 @@ echo " [$(date '+%Y-%m-%d %H:%M:%S')] MMC Backup Finished Successfully!"
 echo " Target Location: $DEST_BASE"
 echo "================================================================="
 echo -e "${LIGHT_BLUE}######################################################################${NC}"
-
