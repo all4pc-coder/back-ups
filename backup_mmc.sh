@@ -142,11 +142,17 @@ fi
 FS_TYPE=$(findmnt -n -o FSTYPE "$MMC_MOUNT" 2>/dev/null || echo "unknown")
 echo "Target MMC Filesystem Type: ${FS_TYPE}"
 
+# Default to standard archive mode (-a) for native Linux filesystems (ext4, btrfs, xfs)
 RSYNC_PERM_FLAGS=("-a")
 
+# Check for Windows/non-POSIX filesystems.
 if [[ "$FS_TYPE" == "exfat" || "$FS_TYPE" == "vfat" || "$FS_TYPE" == "ntfs" || "$FS_TYPE" == "ntfs3" || "$FS_TYPE" == "fuseblk" || "$FS_TYPE" == "msdos" ]]; then
     echo "Non-POSIX filesystem detected ($FS_TYPE). Adapting rsync flags for flash/Windows media..."
+
     # Note: -rltD omits symlinks (-l) only if unsupported; keep -rtD --no-links or -rltD depending on need
+    # -r: recursive, -l: copy symlinks, -t: preserve modification times, -D: preserve device/special files
+    # --no-owner/--no-group/--no-perms: skip Linux UID/GID/chmod translations unsupported by NTFS
+    # --modify-window=1: prevents false "file changed" re-copies caused by NTFS vs Linux timestamp rounding
     RSYNC_PERM_FLAGS=("-rtD" "--no-links" "--no-owner" "--no-group" "--no-perms" "--modify-window=1")
 fi
 

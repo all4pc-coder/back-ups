@@ -167,6 +167,7 @@ RSYNC_PERM_FLAGS=("-a")
 if [[ "$FS_TYPE" == "exfat" || "$FS_TYPE" == "vfat" || "$FS_TYPE" == "ntfs" || "$FS_TYPE" == "ntfs3" || "$FS_TYPE" == "fuseblk" || "$FS_TYPE" == "msdos" ]]; then
     echo "Non-POSIX filesystem detected ($FS_TYPE). Adapting rsync ownership/permission flags..."
 
+    # Note: -rltD omits symlinks (-l) only if unsupported; keep -rtD --no-links or -rltD depending on need
     # -r: recursive, -l: copy symlinks, -t: preserve modification times, -D: preserve device/special files
     # --no-owner/--no-group/--no-perms: skip Linux UID/GID/chmod translations unsupported by NTFS
     # --modify-window=1: prevents false "file changed" re-copies caused by NTFS vs Linux timestamp rounding
