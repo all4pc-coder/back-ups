@@ -182,7 +182,6 @@ RSYNC_CMD=(
     --exclude=".~lock.*"
     --exclude="*.swp"
     --exclude="*.tmp"
-    --exclude="Git-GitHub/temp/"
     # Exclude filenames with characters forbidden on exFAT / FAT32 / NTFS:
     --exclude=$'*\n*'
     --exclude=$'*\r*'
@@ -193,6 +192,7 @@ RSYNC_CMD=(
     --exclude='*<*'
     --exclude='*>*'
     --exclude='*|*'
+    --exclude=$'*\033*'
     # Exclude trailing spaces and trailing dots (also forbidden on Windows/NTFS/exFAT):
     --exclude='* '
     --exclude='*.'
