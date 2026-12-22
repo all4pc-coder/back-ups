@@ -1,4 +1,5 @@
 # Automated Linux Incremental Backup System (`systemd` + `rsync`) [![ShellCheck Lint](https://github.com/all4pc-coder/Mint-post-install/actions/workflows/lint.yml/badge.svg)](https://github.com/all4pc-coder/Mint-post-install/actions/workflows/lint.yml)
+
 A lightweight, self-contained incremental backup solution for Linux desktops and laptops using `rsync` and `systemd` timers. Designed to automatically back up local directories to both an internal/external **SD/MMC card** and an **external USB hard drive** with timestamped version history, automatic drive detection, cross-platform filesystem adaptation, and self-pruning logs.
 
 ---
@@ -12,7 +13,7 @@ A lightweight, self-contained incremental backup solution for Linux desktops and
   - Automatically detects desktop auto-mounts (`/media/...`) or performs a headless fallback mount (`/mnt/...`) by device path or UUID.
   - Adapts `rsync` permission, symlink, and timestamp flags automatically (`--no-owner --no-group --no-perms --modify-window=1`, plus `--no-links` on MMC) in **both** `backup_mmc.sh` and `backup_usb.sh` when writing to non-POSIX filesystems such as NTFS (`fuseblk`), exFAT, or FAT32—preventing false timestamp re-copies and unnecessary flash wear.
   - Exits gracefully without failing if the target drive is unplugged.
-- **Cross-Platform Filename Exclusions:** Automatically excludes files and directories containing characters forbidden on Windows/exFAT/NTFS (`\n`, `\r`, `:`, `*`, `?`, `"`, `<`, `>`, `|`, trailing spaces, and trailing dots) so non-standard Linux filenames never abort a scheduled backup.
+- **Cross-Platform Filename Exclusions:** Automatically excludes files and directories containing characters forbidden on Windows/exFAT/NTFS (`\n`, `\r`, `:`, `*`, `?`, `"`, `<`, `>`, `|`, trailing spaces, trailing dots and color coded filenames) so non-standard Linux filenames never abort a scheduled backup.
 - **Concurrency & Safety Guards:** Uses `flock` process locking to prevent overlapping runs and validates mountpoints before writing to protect the root filesystem.
 - **Self-Maintaining Logs:** Writes dual output to `systemd` journal and `/var/log/backup_*.log`, automatically pruning the oldest entries once a log exceeds **2,500 lines**.
 - **Catch-Up Scheduling (`Persistent=true`):** If the computer was powered off during the scheduled backup window, `systemd` automatically runs the missed backup shortly after the next boot.
@@ -68,6 +69,7 @@ Run the automated deployment script from anywhere on your system:
     sudo ./deploy_backups.sh
 
 The installer automatically:
+
 1. Verifies all required scripts and unit files are present.
 2. Validates Bash syntax (`bash -n`) on both backup scripts before copying.
 3. Installs executables to `/usr/local/bin/` (`chmod +x`).
@@ -88,13 +90,16 @@ Both scripts work completely standalone without `systemd` and accept any target 
 ## Everyday `systemd` Management & Monitoring
 
 ### Check Active Timer Schedules
+
     sudo systemctl list-timers | grep -E 'backup-mmc|backup-usb'
 
 ### Trigger a Manual Backup Run via `systemd`
+
     sudo systemctl start backup-mmc.service
     sudo systemctl start backup-usb.service
 
 ### Inspect Logs (`journalctl` or Log Files)
+
     # View recent systemd journal entries
     sudo journalctl -u backup-mmc.service -e --no-pager
     sudo journalctl -u backup-usb.service -e --no-pager
