@@ -43,6 +43,10 @@ fi
 LOCK_DIR="$(dirname "$LOCK_FILE")"
 mkdir -p "$LOCK_DIR" 2>/dev/null || true
 
+if [ "$EUID" -ne 0 ]; then
+    LOCK_FILE="/tmp/backup_mmc_${EUID}.lock"
+fi
+
 exec 200>"$LOCK_FILE"
 if ! flock -n 200; then
     echo "================================================================="

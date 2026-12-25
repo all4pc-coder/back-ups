@@ -70,34 +70,28 @@ fi
 
 # Check Bash syntax before copying anything to /usr/local/bin/
 for SCRIPT in "backup_mmc.sh" "backup_usb.sh"; do
-    if bash -n "$SCRIPT"; then
-        echo -e "  [✓] Syntax OK: ${GREEN}$SCRIPT${NC}"
+    if bash -n "$SCRIPT" && { ! command -v shellcheck >/dev/null 2>&1 || shellcheck "$SCRIPT"; }; then
+        echo -e "  [✓] Syntax & Lint OK: ${GREEN}$SCRIPT${NC}"
     else
-        echo -e "  [✗] SYNTAX ERROR in ${RED}$SCRIPT${NC} — deployment aborted!"
+        echo -e "  [✗] SYNTAX/LINT ERROR in ${RED}$SCRIPT${NC} — deployment aborted!"
         exit 1
     fi
 done
 
-# 4. Install Executable Scripts to System Path
+# 4. Install executables to /usr/local/bin/ with root:root ownership and 0755 permissions
 echo -e "\n${YELLOW}[2/5] Installing backup scripts to /usr/local/bin/...${NC}"
-cp backup_mmc.sh /usr/local/bin/backup_mmc.sh
-cp backup_usb.sh /usr/local/bin/backup_usb.sh
-
-chmod +x /usr/local/bin/backup_mmc.sh
-chmod +x /usr/local/bin/backup_usb.sh
+install -o root -g root -m 0755 backup_mmc.sh /usr/local/bin/backup_mmc.sh
+install -o root -g root -m 0755 backup_usb.sh /usr/local/bin/backup_usb.sh
 
 echo -e "  [✓] /usr/local/bin/backup_mmc.sh ${GREEN}(Executable)${NC}"
 echo -e "  [✓] /usr/local/bin/backup_usb.sh ${GREEN}(Executable)${NC}"
 
-# 5. Install Systemd Unit Files
+# 5. Install systemd unit files to /etc/systemd/system/ with root:root ownership and 0644 permissions
 echo -e "\n${YELLOW}[3/5] Installing systemd service and timer unit files...${NC}"
-cp backup-mmc.service /etc/systemd/system/backup-mmc.service
-cp backup-mmc.timer /etc/systemd/system/backup-mmc.timer
-cp backup-usb.service /etc/systemd/system/backup-usb.service
-cp backup-usb.timer /etc/systemd/system/backup-usb.timer
-
-chmod 644 /etc/systemd/system/backup-mmc.*
-chmod 644 /etc/systemd/system/backup-usb.*
+install -o root -g root -m 0644 backup-mmc.service /etc/systemd/system/backup-mmc.service
+install -o root -g root -m 0644 backup-mmc.timer /etc/systemd/system/backup-mmc.timer
+install -o root -g root -m 0644 backup-usb.service /etc/systemd/system/backup-usb.service
+install -o root -g root -m 0644 backup-usb.timer /etc/systemd/system/backup-usb.timer
 
 echo -e "  [✓] /etc/systemd/system/backup-mmc.service"
 echo -e "  [✓] /etc/systemd/system/backup-mmc.timer"
@@ -107,6 +101,8 @@ echo -e "  [✓] /etc/systemd/system/backup-usb.timer"
 # 6. Reload Systemd Daemon & Enable Timers
 echo -e "\n${YELLOW}[4/5] Reloading systemd daemon & enabling daily timer schedules...${NC}"
 systemctl daemon-reload
+systemd-analyze verify /etc/systemd/system/backup-mmc.service /etc/systemd/system/backup-mmc.timer \
+    /etc/systemd/system/backup-usb.service /etc/systemd/system/backup-usb.timer || true
 
 systemctl enable --now backup-mmc.timer
 systemctl enable --now backup-usb.timer
