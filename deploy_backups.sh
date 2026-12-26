@@ -88,14 +88,19 @@ echo -e "  [✓] /usr/local/bin/backup_usb.sh ${GREEN}(Executable)${NC}"
 
 # 5. Install systemd unit files to /etc/systemd/system/ with root:root ownership and 0644 permissions
 echo -e "\n${YELLOW}[3/5] Installing systemd service and timer unit files...${NC}"
-install -o root -g root -m 0644 backup-mmc.service /etc/systemd/system/backup-mmc.service
-install -o root -g root -m 0644 backup-mmc.timer /etc/systemd/system/backup-mmc.timer
-install -o root -g root -m 0644 backup-usb.service /etc/systemd/system/backup-usb.service
-install -o root -g root -m 0644 backup-usb.timer /etc/systemd/system/backup-usb.timer
+TARGET_USER="${SUDO_USER:-$USER}"
 
-echo -e "  [✓] /etc/systemd/system/backup-mmc.service"
+for SVC in "backup-mmc.service" "backup-usb.service"; do
+    TMP_SVC="$(mktemp)"
+    sed "s|/home/YOUR_USER|/home/${TARGET_USER}|g" "$SVC" > "$TMP_SVC"
+    install -o root -g root -m 0644 "$TMP_SVC" "/etc/systemd/system/$SVC"
+    rm -f "$TMP_SVC"
+    echo -e "  [✓] /etc/systemd/system/$SVC ${GREEN}(User: $TARGET_USER)${NC}"
+done
+
+install -o root -g root -m 0644 backup-mmc.timer /etc/systemd/system/backup-mmc.timer
+install -o root -g root -m 0644 backup-usb.timer /etc/systemd/system/backup-usb.timer
 echo -e "  [✓] /etc/systemd/system/backup-mmc.timer"
-echo -e "  [✓] /etc/systemd/system/backup-usb.service"
 echo -e "  [✓] /etc/systemd/system/backup-usb.timer"
 
 # 6. Reload Systemd Daemon & Enable Timers
