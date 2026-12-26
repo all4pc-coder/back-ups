@@ -120,7 +120,7 @@ fi
 if [ -z "$MMC_MOUNT" ]; then
     echo "MMC device $MMC_DEVICE is not currently mounted. Mounting to $DEFAULT_MOUNT..."
     mkdir -p "$DEFAULT_MOUNT"
-    if mount "$MMC_DEVICE" "$DEFAULT_MOUNT" 2>/dev/null; then
+    if mount -o noatime "$MMC_DEVICE" "$DEFAULT_MOUNT" 2>/dev/null; then
         MMC_MOUNT="$DEFAULT_MOUNT"
         AUTO_MOUNTED=1
         echo "Successfully mounted $MMC_DEVICE at $MMC_MOUNT."

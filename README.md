@@ -10,12 +10,14 @@ A lightweight, self-contained incremental backup solution for Linux desktops and
 - **Dual Storage Targets:** Independent backup pipelines for an MMC/SD card (`backup_mmc.sh`) and an external USB drive (`backup_usb.sh`).
 - **Incremental Rotation Retention:** Maintains a live mirror (`current/`) alongside the last **5** timestamped incremental snapshots (`rotate/YYYY-MM-DD_HH-MM-SS/`) of modified or deleted files.
 - **Smart Mount & Filesystem Handling:**
-  - Automatically detects desktop auto-mounts (`/media/...`) or performs a headless fallback mount (`/mnt/...`) by device path or UUID.
-  - Adapts `rsync` permission, symlink, and timestamp flags automatically (`--no-owner --no-group --no-perms --modify-window=1`, plus `--no-links` on MMC) in **both** `backup_mmc.sh` and `backup_usb.sh` when writing to non-POSIX filesystems such as NTFS (`fuseblk`), exFAT, or FAT32—preventing false timestamp re-copies and unnecessary flash wear.
+  - Automatically detects desktop auto-mounts (`/media/...`) or performs a headless fallback mount (`/mnt/...`) with `-o noatime` to minimize flash write wear on SD/MMC media.
+  - Adapts `rsync` permission, symlink, and timestamp flags automatically (`--no-owner --no-group --no-perms --modify-window=1`, plus `--no-links` on MMC) in **both** `backup_mmc.sh` and `backup_usb.sh` when writing to non-POSIX filesystems (`NTFS`, `exFAT`, `FAT32`), while using full archive mode (`-a`) on native Linux filesystems (`ext4`, `btrfs`, `xfs`).
   - Exits gracefully without failing if the target drive is unplugged.
-- **Cross-Platform Filename Exclusions:** Automatically excludes files and directories containing characters forbidden on Windows/exFAT/NTFS (`\n`, `\r`, `:`, `*`, `?`, `"`, `<`, `>`, `|`, trailing spaces, trailing dots and color coded filenames) so non-standard Linux filenames never abort a scheduled backup.
-- **Concurrency & Safety Guards:** Uses `flock` process locking to prevent overlapping runs and validates mountpoints before writing to protect the root filesystem.
-- **Self-Maintaining Logs:** Writes dual output to `systemd` journal and `/var/log/backup_*.log`, automatically pruning the oldest entries once a log exceeds **2,500 lines**.
+- **Cross-Platform Filename Exclusions:** Automatically excludes files and directories containing characters forbidden on Windows/exFAT/NTFS (`\n`, `\r`, `:`, `*`, `?`, `"`, `<`, `>`, `|`, trailing spaces, and trailing dots) so non-standard Linux filenames never abort a scheduled backup.
+- **Concurrency & Privilege Safety Guards:**
+  - Uses `flock` process locking to prevent overlapping runs, automatically scoping lockfiles to `/tmp/backup_*_${EUID}.lock` during non-root manual runs so `fs.protected_regular` never blocks `root` or `systemd`.
+  - Validates mountpoints before writing to protect the root filesystem.
+- **Self-Maintaining Logs:** Writes dual output to `systemd` journal and `/var/log/backup_*.log`, automatically pruning the oldest entries in-place once a log exceeds **2,500 lines**.
 - **Catch-Up Scheduling (`Persistent=true`):** If the computer was powered off during the scheduled backup window, `systemd` automatically runs the missed backup shortly after the next boot.
 
 ---
@@ -29,7 +31,7 @@ A lightweight, self-contained incremental backup solution for Linux desktops and
     ├── backup-mmc.timer        # Systemd daily schedule timer for MMC backup
     ├── backup-usb.service      # Systemd oneshot service unit for USB backup
     ├── backup-usb.timer        # Systemd daily schedule timer for USB backup
-    ├── deploy_backups.sh       # Automated syntax check, installer, and timer enabler
+    ├── deploy_backups.sh       # Atomic installer with syntax/lint checks & timer setup
     └── README.md               # Project documentation
 
 ---
@@ -69,12 +71,11 @@ Run the automated deployment script from anywhere on your system:
     sudo ./deploy_backups.sh
 
 The installer automatically:
-
 1. Verifies all required scripts and unit files are present.
-2. Validates Bash syntax (`bash -n`) on both backup scripts before copying.
-3. Installs executables to `/usr/local/bin/` (`chmod +x`).
-4. Installs `.service` and `.timer` units to `/etc/systemd/system/` (`chmod 644`).
-5. Reloads `systemd` and enables both daily timers immediately.
+2. Validates Bash syntax (`bash -n`) and runs `shellcheck` (if installed) on both backup scripts.
+3. Installs executables atomically to `/usr/local/bin/` (`root:root`, mode `0755`).
+4. Installs `.service` and `.timer` units to `/etc/systemd/system/` (`root:root`, mode `0644`).
+5. Reloads `systemd`, verifies unit syntax (`systemd-analyze verify`), and enables both daily timers immediately.
 
 ---
 
@@ -90,16 +91,13 @@ Both scripts work completely standalone without `systemd` and accept any target 
 ## Everyday `systemd` Management & Monitoring
 
 ### Check Active Timer Schedules
-
     sudo systemctl list-timers | grep -E 'backup-mmc|backup-usb'
 
 ### Trigger a Manual Backup Run via `systemd`
-
     sudo systemctl start backup-mmc.service
     sudo systemctl start backup-usb.service
 
 ### Inspect Logs (`journalctl` or Log Files)
-
     # View recent systemd journal entries
     sudo journalctl -u backup-mmc.service -e --no-pager
     sudo journalctl -u backup-usb.service -e --no-pager
@@ -115,3 +113,4 @@ Both scripts work completely standalone without `systemd` and accept any target 
 - **Backup skipped with `[NOTICE] ... not connected or unmounted`:** Expected behavior when the MMC card or USB drive is unplugged; the script exits cleanly (`status=0`) and retries on the next scheduled run.
 - **`rsync` exit code `24` warning:** Occurs when a temporary or open editor file vanishes mid-transfer; handled gracefully as a non-fatal warning.
 - **`rsync` exit code `23` (`Invalid argument (22)`):** Occurs when transferring files with characters or attributes unsupported by `exFAT`/`FAT32`/`NTFS` (such as `\n`, `:`, `?`, `*`, symlinks, or trailing spaces). Both scripts automatically exclude standard Windows-forbidden characters, and `backup_mmc.sh` logs a specific diagnostic notice if another unsupported attribute is encountered.
+- **Non-root manual runs:** Running without `sudo` automatically uses `/tmp/backup_*_${EUID}.lock` so `/var/lock` remains owned by `root` for scheduled `systemd` executions.
