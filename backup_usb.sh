@@ -237,14 +237,17 @@ elif [ $SYNC_EXIT -eq 24 ]; then
     echo "Sync considered successful for active files."
 elif [ $SYNC_EXIT -eq 23 ]; then
     echo "=================================================================================================="
-    echo " [ERROR] [$(date '+%Y-%m-%d %H:%M:%S')] MMC Backup partial transfer (rsync exit code: 23)."
+    echo " [ERROR] [$(date '+%Y-%m-%d %H:%M:%S')] USB Backup partial transfer (rsync exit code: 23)."
     echo " Possible Cause: Unsupported filename characters/symlinks on exFAT/NTFS, or permission error."
-    echo " Check /var/log/backup_mmc.log for the specific file that failed."
+    echo " Check /var/log/backup_usb.log for the specific file that failed."
     echo "=================================================================================================="
 
     sync
+    if [ "${AUTO_MOUNTED}" = true ]; then
+        umount "$USB_MOUNT" 2>/dev/null || true;
+    fi
 
-    exit 1
+exit 1
 fi
 
 # ------------------------------------------------------------------------------
